@@ -3,40 +3,57 @@ name: Reusable Publish to Confluence
 on:
   workflow_call:
     inputs:
-      results-path:
-        description: 'Path to the Playwright JSON report file'
+      project-name:
+        description: 'Project title shown on Confluence page'
         required: false
         type: string
-        default: 'test-results/results.json'
-      page-title:
-        description: 'Confluence page title'
+        default: 'Playwright E2E Suite'
+      confluence-page-id:
+        description: 'Existing Confluence Page ID to append to'
         required: false
         type: string
-        default: 'Playwright Test Execution Report'
+        default: ''
+      force-failure:
+        description: 'Whether force_failure was enabled'
+        required: false
+        type: string
+        default: 'false'
+      jobs-json:
+        description: 'JSON array of job names and statuses'
+        required: true
+        type: string
+      artifact-name:
+        description: 'Name of the uploaded screenshots/attachments artifact'
+        required: false
+        type: string
+        default: ''
     secrets:
-      CONFLUENCE_URL:
+      CONFLUENCE_BASE_URL:
         required: true
       CONFLUENCE_EMAIL:
         required: true
       CONFLUENCE_API_TOKEN:
         required: true
-      CONFLUENCE_SPACE_KEY:
+      CONFLUENCE_SPACE_ID:
         required: true
-      CONFLUENCE_PARENT_PAGE_ID:
-        required: false
 
 jobs:
   publish-report:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout caller repository
-        uses: actions/checkout@v4
-
       - name: Checkout confluence-reporter-lib
         uses: actions/checkout@v4
         with:
           repository: mohanreddykonatham/confluence-reporter-lib
           path: .confluence-lib
+
+      - name: Download Confluence Attachments Artifact
+        if: inputs.artifact-name != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ./confluence-attachments
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -45,11 +62,14 @@ jobs:
 
       - name: Publish Playwright Results to Confluence
         env:
-          CONFLUENCE_URL: ${{ secrets.CONFLUENCE_URL }}
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
           CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
-          CONFLUENCE_SPACE_KEY: ${{ secrets.CONFLUENCE_SPACE_KEY }}
-          CONFLUENCE_PARENT_PAGE_ID: ${{ secrets.CONFLUENCE_PARENT_PAGE_ID }}
-          RESULTS_PATH: ${{ inputs.results-path }}
-          PAGE_TITLE: ${{ inputs.page-title }}
+          CONFLUENCE_SPACE_ID: ${{ secrets.CONFLUENCE_SPACE_ID }}
+          CONFLUENCE_TARGET_PAGE_ID: ${{ inputs.confluence-page-id }}
+          PROJECT_NAME: ${{ inputs.project-name }}
+          FORCE_FAILURE: ${{ inputs.force-failure }}
+          JOBS_JSON: ${{ inputs.jobs-json }}
+          ATTACHMENTS_DIR: './confluence-attachments'
+          GITHUB_RUN_URL: '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
         run: node .confluence-lib/publish.js
