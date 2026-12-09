@@ -1,1 +1,55 @@
+name: Reusable Publish to Confluence
 
+on:
+  workflow_call:
+    inputs:
+      results-path:
+        description: 'Path to the Playwright JSON report file'
+        required: false
+        type: string
+        default: 'test-results/results.json'
+      page-title:
+        description: 'Confluence page title'
+        required: false
+        type: string
+        default: 'Playwright Test Execution Report'
+    secrets:
+      CONFLUENCE_URL:
+        required: true
+      CONFLUENCE_EMAIL:
+        required: true
+      CONFLUENCE_API_TOKEN:
+        required: true
+      CONFLUENCE_SPACE_KEY:
+        required: true
+      CONFLUENCE_PARENT_PAGE_ID:
+        required: false
+
+jobs:
+  publish-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@v4
+
+      - name: Checkout confluence-reporter-lib
+        uses: actions/checkout@v4
+        with:
+          repository: mohanreddykonatham/confluence-reporter-lib
+          path: .confluence-lib
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Publish Playwright Results to Confluence
+        env:
+          CONFLUENCE_URL: ${{ secrets.CONFLUENCE_URL }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_SPACE_KEY: ${{ secrets.CONFLUENCE_SPACE_KEY }}
+          CONFLUENCE_PARENT_PAGE_ID: ${{ secrets.CONFLUENCE_PARENT_PAGE_ID }}
+          RESULTS_PATH: ${{ inputs.results-path }}
+          PAGE_TITLE: ${{ inputs.page-title }}
+        run: node .confluence-lib/publish.js
