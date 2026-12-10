@@ -1,23 +1,41 @@
-name: Confluence Library Self-Test
+name: Self-Test Confluence Reporter
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
-  verify-library:
+  prepare-sample-artifact:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Validate JavaScript syntax
+      - name: Generate tiny sample PNG
         run: |
-          node --check ConfluenceReporter.js
-          node --check publish.js
+          mkdir -p confluence-attachments
+          node -e '
+            const fs = require("fs");
+            const png = Buffer.from(
+              "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+              "base64"
+            );
+            fs.writeFileSync("confluence-attachments/self-test.png", png);
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: confluence-self-test-${{ github.run_id }}
+          path: confluence-attachments
+
+  publish-sample-report:
+    needs: [prepare-sample-artifact]
+    uses: ./.github/workflows/reusable-publish-confluence.yml
+    with:
+      project-name: 'confluence-reporter-lib Self-Test'
+      confluence-page-id: ''
+      force-failure: 'false'
+      artifact-name: 'confluence-self-test-${{ github.run_id }}'
+      jobs-json: '[{"name":"Self-Test Artifact Check","status":"success"}]'
+    secrets:
+      CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+      CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+      CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+      CONFLUENCE_SPACE_ID: ${{ secrets.CONFLUENCE_SPACE_KEY }}
