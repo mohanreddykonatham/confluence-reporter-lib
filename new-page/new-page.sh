@@ -13,12 +13,10 @@ else
     "${base_url}/wiki/api/v2/spaces" | jq -r '.results[0].id // empty')"
 
   if [[ -z "$space_id" ]]; then
-    space_id="$(curl -sS -f \
+    spaces_json="$(curl -sS -f \
       -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
-      "${base_url}/wiki/api/v2/spaces?limit=250" \
-
-      | jq -r --arg key "$CONFLUENCE_SPACE_KEY" '.results[] | select(.key == $key) | .id' \
-      | head -n 1)"
+      "${base_url}/wiki/api/v2/spaces?limit=250")"
+    space_id="$(printf '%s' "$spaces_json" | jq -r --arg key "$CONFLUENCE_SPACE_KEY" '.results[] | select(.key == $key) | .id' | head -n 1)"
   fi
 fi
 
