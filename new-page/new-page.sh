@@ -4,20 +4,30 @@ set -euo pipefail
 base_url="${CONFLUENCE_BASE_URL%/}"
 base_url="${base_url%/wiki}"
 
+space_id="$(curl -sS -f \
+  -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
+  --get --data-urlencode "keys=${CONFLUENCE_SPACE_KEY}" \
+  "${base_url}/wiki/api/v2/spaces" | jq -r '.results[0].id // empty')"
+
+if [[ -z "$space_id" ]]; then
+  echo "Could not resolve spaceId for key: ${CONFLUENCE_SPACE_KEY}" >&2
+  exit 1
+fi
+
 payload="$(jq -n \
+  --arg spaceId "$space_id" \
   --arg title "$PAGE_TITLE" \
-  --arg space "$CONFLUENCE_SPACE_KEY" \
   --arg body "$BODY_HTML" \
-  '{type: "page", title: $title, space: {key: $space}, body: {storage: {value: $body, representation: "storage"}}}')"
+  '{spaceId: $spaceId, status: "current", title: $title, body: {representation: "storage", value: $body}}')"
 
 response="$(curl -sS -f -X POST \
   -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
   -H "Content-Type: application/json" \
   -d "$payload" \
-  "${base_url}/wiki/rest/api/content")"
+  "${base_url}/wiki/api/v2/pages")"
 
-page_id="$(printf '%s' "$response" | jq -r '.id')"
-if [[ -z "$page_id" || "$page_id" == "null" ]]; then
+page_id="$(printf '%s' "$response" | jq -r '.id // empty')"
+if [[ -z "$page_id" ]]; then
   echo "Failed to read page id from Confluence response" >&2
   exit 1
 fi
