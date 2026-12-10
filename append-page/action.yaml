@@ -1,0 +1,31 @@
+name: Confluence Append Page
+description: Appends storage HTML to an existing Confluence page
+
+inputs:
+  page-id:
+    required: true
+  append-html:
+    required: true
+  confluence-base-url:
+    required: true
+  confluence-email:
+    required: true
+  confluence-api-token:
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        PAGE_ID: ${{ inputs.page-id }}
+        APPEND_HTML: ${{ inputs.append-html }}
+        CONFLUENCE_BASE_URL: ${{ inputs.confluence-base-url }}
+        CONFLUENCE_EMAIL: ${{ inputs.confluence-email }}
+        CONFLUENCE_API_TOKEN: ${{ inputs.confluence-api-token }}
+      run: |
+        ls -al "$ACTION_PATH/append-page.sh"
+        chmod +x "$ACTION_PATH/append-page.sh"
+        ls -al "$ACTION_PATH/append-page.sh"
+        "$ACTION_PATH/append-page.sh"
