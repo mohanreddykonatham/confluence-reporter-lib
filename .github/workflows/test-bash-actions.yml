@@ -1,0 +1,44 @@
+name: Test Confluence Bash Actions
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test-three-actions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create sample file
+        run: echo "sample attachment from run ${{ github.run_id }}" > sample.txt
+
+      - name: 1. Create page
+        id: create
+        uses: ./new-page
+        with:
+          title: 'Bash Actions Test - Run #${{ github.run_id }}'
+          body-html: '<p>Created by <code>new-page</code>.</p>'
+          confluence-base-url: ${{ secrets.CONFLUENCE_BASE_URL }}
+          confluence-email: ${{ secrets.CONFLUENCE_EMAIL }}
+          confluence-api-token: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          confluence-space-key: ${{ secrets.CONFLUENCE_SPACE_KEY }}
+
+      - name: 2. Append to page
+        uses: ./append-page
+        with:
+          page-id: ${{ steps.create.outputs.page-id }}
+          append-html: '<p>Appended by <code>append-page</code>.</p>'
+          confluence-base-url: ${{ secrets.CONFLUENCE_BASE_URL }}
+          confluence-email: ${{ secrets.CONFLUENCE_EMAIL }}
+          confluence-api-token: ${{ secrets.CONFLUENCE_API_TOKEN }}
+
+      - name: 3. Attach file
+        uses: ./add-file
+        with:
+          page-id: ${{ steps.create.outputs.page-id }}
+          file-path: sample.txt
+          confluence-base-url: ${{ secrets.CONFLUENCE_BASE_URL }}
+          confluence-email: ${{ secrets.CONFLUENCE_EMAIL }}
+          confluence-api-token: ${{ secrets.CONFLUENCE_API_TOKEN }}
