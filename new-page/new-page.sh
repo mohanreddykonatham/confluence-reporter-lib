@@ -17,15 +17,21 @@ resolve_space_id() {
 if [[ "$CONFLUENCE_SPACE_KEY" =~ ^[0-9]+$ ]]; then
   space_id="$CONFLUENCE_SPACE_KEY"
 else
-  space_id="$(resolve_space_id)"
+  space_id="$(resolve_space_id || true)"
   if [[ -z "$space_id" ]]; then
-    space_id="$(resolve_space_id '?type=personal')"
+    space_id="$(resolve_space_id '?type=personal' || true)"
   fi
   if [[ -z "$space_id" ]]; then
     spaces_json="$(curl -sS -f \
       -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
-      "${base_url}/wiki/api/v2/spaces?type=personal&limit=250")"
-    space_id="$(printf '%s' "$spaces_json" | jq -r --arg key "$CONFLUENCE_SPACE_KEY" '.results[] | select(.key == $key) | .id' | head -n 1)"
+      "${base_url}/wiki/api/v2/spaces?limit=250" || echo '{}')"
+    space_id="$(printf '%s' "$spaces_json" | jq -r --arg key "$CONFLUENCE_SPACE_KEY" '.results[]? | select((.key // "") == $key) | .id' | head -n 1)"
+  fi
+  if [[ -z "$space_id" ]]; then
+    pages_json="$(curl -sS -f \
+      -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
+      "${base_url}/wiki/api/v2/pages?limit=1" || echo '{}')"
+    space_id="$(printf '%s' "$pages_json" | jq -r '.results[0].spaceId // empty')"
   fi
 fi
 
