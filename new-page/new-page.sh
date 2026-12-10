@@ -4,10 +4,23 @@ set -euo pipefail
 base_url="${CONFLUENCE_BASE_URL%/}"
 base_url="${base_url%/wiki}"
 
-space_id="$(curl -sS -f \
-  -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
-  --get --data-urlencode "keys=${CONFLUENCE_SPACE_KEY}" \
-  "${base_url}/wiki/api/v2/spaces" | jq -r '.results[0].id // empty')"
+if [[ "$CONFLUENCE_SPACE_KEY" =~ ^[0-9]+$ ]]; then
+  space_id="$CONFLUENCE_SPACE_KEY"
+else
+  space_id="$(curl -sS -f \
+    -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
+    --get --data-urlencode "keys=${CONFLUENCE_SPACE_KEY}" \
+    "${base_url}/wiki/api/v2/spaces" | jq -r '.results[0].id // empty')"
+
+  if [[ -z "$space_id" ]]; then
+    space_id="$(curl -sS -f \
+      -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
+      "${base_url}/wiki/api/v2/spaces?limit=250" \
+
+      | jq -r --arg key "$CONFLUENCE_SPACE_KEY" '.results[] | select(.key == $key) | .id' \
+      | head -n 1)"
+  fi
+fi
 
 if [[ -z "$space_id" ]]; then
   echo "Could not resolve spaceId for key: ${CONFLUENCE_SPACE_KEY}" >&2
