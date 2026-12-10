@@ -4,18 +4,27 @@ set -euo pipefail
 base_url="${CONFLUENCE_BASE_URL%/}"
 base_url="${base_url%/wiki}"
 
+resolve_space_id() {
+  local extra_query="${1:-}"
+  local json
+  json="$(curl -sS -f \
+    -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
+    --get --data-urlencode "keys=${CONFLUENCE_SPACE_KEY}" \
+    "${base_url}/wiki/api/v2/spaces${extra_query}")"
+  printf '%s' "$json" | jq -r '.results[0].id // empty'
+}
+
 if [[ "$CONFLUENCE_SPACE_KEY" =~ ^[0-9]+$ ]]; then
   space_id="$CONFLUENCE_SPACE_KEY"
 else
-  space_id="$(curl -sS -f \
-    -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
-    --get --data-urlencode "keys=${CONFLUENCE_SPACE_KEY}" \
-    "${base_url}/wiki/api/v2/spaces" | jq -r '.results[0].id // empty')"
-
+  space_id="$(resolve_space_id)"
+  if [[ -z "$space_id" ]]; then
+    space_id="$(resolve_space_id '?type=personal')"
+  fi
   if [[ -z "$space_id" ]]; then
     spaces_json="$(curl -sS -f \
       -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
-      "${base_url}/wiki/api/v2/spaces?limit=250")"
+      "${base_url}/wiki/api/v2/spaces?type=personal&limit=250")"
     space_id="$(printf '%s' "$spaces_json" | jq -r --arg key "$CONFLUENCE_SPACE_KEY" '.results[] | select(.key == $key) | .id' | head -n 1)"
   fi
 fi
