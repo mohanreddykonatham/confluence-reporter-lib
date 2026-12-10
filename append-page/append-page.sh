@@ -6,7 +6,7 @@ base_url="${base_url%/wiki}"
 
 current="$(curl -sS -f \
   -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
-  "${base_url}/wiki/rest/api/content/${PAGE_ID}?expand=body.storage,version")"
+  "${base_url}/wiki/api/v2/pages/${PAGE_ID}?body-format=storage")"
 
 title="$(printf '%s' "$current" | jq -r '.title')"
 version="$(printf '%s' "$current" | jq -r '.version.number')"
@@ -20,12 +20,12 @@ payload="$(jq -n \
   --arg title "$title" \
   --arg body "$combined_html" \
   --argjson ver "$next_version" \
-  '{id: $id, type: "page", title: $title, version: {number: $ver}, body: {storage: {value: $body, representation: "storage"}}}')"
+  '{id: $id, status: "current", title: $title, version: {number: $ver}, body: {representation: "storage", value: $body}}')"
 
 curl -sS -f -X PUT \
   -u "${CONFLUENCE_EMAIL}:${CONFLUENCE_API_TOKEN}" \
   -H "Content-Type: application/json" \
   -d "$payload" \
-  "${base_url}/wiki/rest/api/content/${PAGE_ID}" > /dev/null
+  "${base_url}/wiki/api/v2/pages/${PAGE_ID}" > /dev/null
 
 echo "Appended to page ${PAGE_ID} (version ${next_version})"
